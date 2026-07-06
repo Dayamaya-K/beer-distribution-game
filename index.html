@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Beer Distribution Game — play the bullwhip effect</title>
+<meta name="description" content="Play the famous Beer Distribution Game in your browser: run one link in a four-stage supply chain, fight the bullwhip effect, and roll out the classic remedies to tame it." />
+
+<!-- Social preview. NOTE: replace the base URL below with your GitHub Pages URL,
+     e.g. https://yourname.github.io/beer-distribution-game/ -->
+<meta property="og:type" content="website" />
+<meta property="og:title" content="The Beer Distribution Game" />
+<meta property="og:description" content="Run one link in a four-stage beer supply chain, fight the bullwhip effect, and apply the classic remedies to tame it. Single-player, in your browser." />
+<meta property="og:image" content="https://dayamaya-k.github.io/beer-distribution-game/og-image.jpg" />
+<meta property="og:url" content="https://dayamaya-k.github.io/beer-distribution-game/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="The Beer Distribution Game" />
+<meta name="twitter:description" content="Run one link in a four-stage beer supply chain, fight the bullwhip effect, and apply the classic remedies to tame it." />
+<meta name="twitter:image" content="https://dayamaya-k.github.io/beer-distribution-game/og-image.jpg" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%BA%3C/text%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #0f1320;
+    --bg-2: #161b2e;
+    --panel: #1b2236;
+    --panel-2: #222a44;
+    --line: #303a5c;
+    --text: #e8ecf6;
+    --muted: #95a0c0;
+    --amber: #f0a830;
+    --amber-2: #ffc861;
+    --green: #3ec97a;
+    --red: #f2545b;
+    --blue: #5aa9f0;
+    --purple: #b07bf0;
+    --shadow: 0 8px 30px rgba(0,0,0,.45);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #1a2138, var(--bg)) fixed;
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    padding: 18px 18px 60px;
+  }
+  .app { max-width: 1180px; margin: 0 auto; }
+
+  /* ---------- Header ---------- */
+  header.top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo { font-size: 30px; filter: drop-shadow(0 2px 6px rgba(240,168,48,.5)); }
+  .brand h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+
+  .scoreboard { display: flex; gap: 10px; flex-wrap: wrap; }
+  .score {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 14px; min-width: 96px; text-align: center;
+  }
+  .score .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .score .val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+  .score.cost .val { color: var(--amber-2); }
+  .score.total .val { color: var(--blue); }
+
+  /* ---------- Buttons ---------- */
+  button {
+    font-family: inherit; cursor: pointer; border: none; border-radius: 10px;
+    font-weight: 600; transition: transform .06s ease, filter .15s ease;
+  }
+  button:active { transform: translateY(1px); }
+  .btn-primary {
+    background: linear-gradient(180deg, var(--amber-2), var(--amber));
+    color: #2a1c00; padding: 12px 22px; font-size: 15px; box-shadow: 0 4px 14px rgba(240,168,48,.35);
+    position: relative; overflow: hidden;
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-primary:disabled { filter: grayscale(.6) brightness(.7); cursor: not-allowed; box-shadow: none; }
+
+  /* busy / loading state during the weekly transition */
+  .btn-primary.loading { cursor: progress; pointer-events: none; filter: none; box-shadow: 0 4px 14px rgba(240,168,48,.35); }
+  .btn-primary.loading .spinner {
+    display: inline-block; width: 15px; height: 15px; margin-right: 9px; vertical-align: -3px;
+    border: 2.5px solid rgba(42,28,0,.25); border-top-color: #2a1c00; border-radius: 50%;
+    animation: spin .65s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .btn-primary.loading::after {
+    content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 0;
+    background: rgba(42,28,0,.5);
+    animation: loadbar var(--anim, 1800ms) linear forwards;
+  }
+  @keyframes loadbar { to { width: 100%; } }
+  .btn-ghost {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    padding: 10px 16px; font-size: 13.5px;
+  }
+  .btn-ghost:hover { background: #2b3454; }
+
+  /* ---------- Board ---------- */
+  .board-wrap { overflow-x: auto; padding-bottom: 6px; }
+  .board {
+    display: flex; align-items: stretch; gap: 0; min-width: 940px; margin: 4px 0 8px;
+  }
+  .endcap {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 10px 4px; min-width: 62px; color: var(--muted);
+  }
+  .endcap .emoji { font-size: 30px; }
+  .endcap .name { font-size: 12px; font-weight: 700; color: var(--text); text-align: center; }
+  .endcap .sub { font-size: 16px; font-weight: 700; }
+  .endcap.customer .sub { color: var(--amber-2); }
+
+  .station {
+    flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px; min-width: 168px; position: relative; box-shadow: var(--shadow);
+  }
+  .station.player { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(240,168,48,.35), var(--shadow); }
+  .station.locked-stn { background: repeating-linear-gradient(135deg, #161b2e 0 10px, #18203a 10px 20px); border-style: dashed; opacity: .92; }
+  .locked-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 26px 8px 22px; color: var(--muted); }
+  .locked-body .lk { font-size: 26px; opacity: .65; }
+  .locked-body .lk-t { font-weight: 700; font-size: 13px; color: var(--text); }
+  .locked-body .lk-s { font-size: 10.5px; text-align: center; }
+  .station .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .station .title { display:flex; align-items:center; gap:7px; font-weight: 700; font-size: 14px; }
+  .station .title .ico { font-size: 18px; }
+  .tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; letter-spacing:.5px; }
+  .tag.you { background: rgba(240,168,48,.18); color: var(--amber-2); border: 1px solid rgba(240,168,48,.4); }
+  .tag.ai { background: rgba(90,169,240,.14); color: var(--blue); border: 1px solid rgba(90,169,240,.35); }
+
+  .stockwrap { display: flex; align-items: flex-end; gap: 8px; margin: 6px 0 8px; }
+  .stockbar {
+    flex: 1; height: 64px; background: #11162a; border: 1px solid var(--line); border-radius: 8px;
+    position: relative; overflow: hidden; display: flex; align-items: flex-end;
+  }
+  .stockbar .fill {
+    width: 100%; background: linear-gradient(180deg, #ffcf6e, var(--amber));
+    transition: height .6s cubic-bezier(.4,0,.2,1), background .4s ease; border-radius: 0 0 7px 7px;
+  }
+
+  /* ---------- Weekly transition animations ---------- */
+  @keyframes chipFromLeft  { from { transform: translateX(-15px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes chipFromRight { from { transform: translateX( 15px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .chip.anim-l { animation: chipFromLeft .45s cubic-bezier(.34,1.3,.5,1) both; }
+  .chip.anim-r { animation: chipFromRight .45s cubic-bezier(.34,1.3,.5,1) both; }
+  @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.32); } 100% { transform: scale(1); } }
+  .m-v.bump { animation: bump .45s ease; display: inline-block; }
+  .score .val.bump { animation: bump .45s ease; display: inline-block; }
+  .tip.phase { color: var(--text); }
+  .stockbar.neg .fill { background: linear-gradient(180deg, #ff7a80, var(--red)); }
+  .stockbar .cap { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); }
+
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 6px; font-size: 11.5px; }
+  .metric { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; min-width: 0; background: #141a30; border:1px solid var(--line); border-radius: 7px; padding: 4px 6px; }
+  .metric .m-l { color: var(--muted); font-size: 10.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .metric .m-v { font-weight: 700; font-size: 12.5px; flex: 0 0 auto; white-space: nowrap; }
+  .metric.inv .m-v { color: var(--green); }
+  .metric.back .m-v { color: var(--red); }
+  .metric.sl .m-v { color: var(--blue); }
+  .metric.cost .m-v { color: var(--amber-2); }
+
+  .order-input { margin-top: 9px; }
+  .order-input label { font-size: 11px; color: var(--muted); display:block; margin-bottom: 3px; }
+  .order-input .row { display: flex; gap: 6px; }
+  .order-input input {
+    flex: 1; width: 100%; background: #0d1224; border: 1px solid var(--amber);
+    color: var(--text); font-size: 17px; font-weight: 700; text-align: center;
+    border-radius: 9px; padding: 8px; font-family: inherit; outline: none;
+  }
+  .order-input input:focus { box-shadow: 0 0 0 3px rgba(240,168,48,.25); }
+  .stepbtn { width: 34px; background: var(--panel-2); border:1px solid var(--line); color: var(--text); font-size:18px; border-radius:9px; }
+  .stepbtn:hover { background:#2b3454; }
+  .order-input .suggest { margin-top: 6px; font-size: 11px; color: var(--muted); text-align: center; }
+  .order-input .suggest b { color: var(--green); font-size: 13px; }
+  .ai-order { margin-top: 9px; font-size: 12px; color: var(--muted); text-align:center; padding:7px; background:#141a30; border:1px solid var(--line); border-radius:8px; }
+  .ai-order b { color: var(--blue); font-size:14px; }
+
+  /* ---------- Connector (pipelines between stations) ---------- */
+  .connector {
+    display: flex; flex-direction: column; justify-content: center; gap: 8px;
+    min-width: 66px; padding: 0 3px;
+  }
+  .lane { display:flex; flex-direction: column; gap: 3px; }
+  .lane .lbl { font-size: 9.5px; color: var(--muted); display:flex; align-items:center; gap:4px; letter-spacing:.4px; }
+  .lane.orders .lbl { justify-content: flex-end; color: var(--blue); }
+  .lane.beer .lbl { color: var(--amber); }
+  .chips { display:flex; gap:4px; align-items:center; }
+  .lane.orders .chips { justify-content: flex-end; }
+  .chip {
+    min-width: 23px; height: 23px; border-radius: 6px; display:flex; align-items:center; justify-content:center;
+    font-size: 11.5px; font-weight: 700; border: 1px solid var(--line); flex: 0 0 auto;
+  }
+  .chip.order { background: rgba(90,169,240,.16); color: #bcdcff; border-color: rgba(90,169,240,.4); }
+  .chip.beer { background: rgba(240,168,48,.16); color: #ffe1ab; border-color: rgba(240,168,48,.4); }
+  .arrow { font-size: 13px; opacity:.8; }
+  .lane.orders .arrow { color: var(--blue); }
+  .lane.beer .arrow { color: var(--amber); }
+
+  /* ---------- Controls ---------- */
+  .controls {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin: 8px 0 16px;
+  }
+  .tip { font-size: 13px; color: var(--muted); flex: 1; min-width: 220px; }
+  .tip b { color: var(--amber-2); }
+
+  /* ---------- Panels / charts ---------- */
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 820px){ .panels { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .panel h3 { margin: 0 0 4px; font-size: 14px; }
+  .panel .hint { margin: 0 0 10px; font-size: 11.5px; color: var(--muted); }
+  .legend { display:flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; margin-top: 8px; }
+  .legend span { display:flex; align-items:center; gap:5px; color: var(--muted); }
+  .legend i { width: 14px; height: 3px; border-radius: 2px; display:inline-block; }
+  svg.chart { width: 100%; height: 210px; display:block; }
+  svg.chart text { fill: var(--muted); font-size: 10px; }
+  svg.chart .axis { stroke: var(--line); stroke-width: 1; }
+  svg.chart .grid { stroke: #232b46; stroke-width: 1; }
+
+  /* =====================================================================
+     3D supply-chain scene (CSS pseudo-3D diorama)
+     ===================================================================== */
+  .scene {
+    position: relative; height: 280px; border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--line); margin: 4px 0 16px;
+    background: linear-gradient(180deg, #0c1124 0%, #141c38 46%, #1a2342 60%, #1d2546 100%);
+    box-shadow: var(--shadow); perspective: 900px; perspective-origin: 50% 30%;
+  }
+  /* tilted ground giving depth + a road band running across the front */
+  .scene-ground {
+    position: absolute; left: -25%; right: -25%; bottom: 0; height: 64%;
+    background:
+      radial-gradient(120% 80% at 50% 120%, #2a3766 0%, #1b2444 60%, #161d39 100%);
+    transform: rotateX(70deg); transform-origin: bottom center;
+    box-shadow: inset 0 40px 60px rgba(0,0,0,.35);
+  }
+  .scene-road {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 30%;
+    background:
+      linear-gradient(180deg, rgba(20,26,48,0) 0%, #20284a 22%, #232c50 100%);
+  }
+  .scene-road::before {  /* dashed centre line of the delivery road */
+    content: ""; position: absolute; left: 0; right: 0; bottom: 22%; height: 3px;
+    background: repeating-linear-gradient(90deg, #5b69a0 0 26px, transparent 26px 50px);
+    opacity: .5;
+  }
+  .scene-buildings, .scene-street { position: absolute; inset: 0; }
+  .scene-street { z-index: 6; pointer-events: none; }
+
+  /* ---- buildings ---- */
+  .building, .brewery {
+    position: absolute; bottom: 31%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; z-index: 4;
+  }
+  .building.me { z-index: 5; }
+  .iso {
+    --d: 15px; --front: #39456e; --top: #4a5894; --side: #28314f;
+    position: relative; width: 78px; height: 56px; margin: var(--d) var(--d) 0 0;
+  }
+  .iso .face { position: absolute; }
+  .iso .front { inset: 0; background: linear-gradient(160deg, var(--front), rgba(0,0,0,.42)); border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+  .iso .top   { bottom: 100%; left: 0; width: 78px; height: var(--d); background: var(--top); transform-origin: bottom left; transform: skewX(-45deg); }
+  .iso .right { left: 100%; top: 0; width: var(--d); height: 56px; background: var(--side); transform-origin: top left; transform: skewY(-45deg); }
+  .building.me .iso { --front: #6a4a16; --top: #b5832b; --side: #4d350f; }
+  .iso .front .ico { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 24px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+  .iso .front .nm  { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 700; color: #dfe6fb; letter-spacing: .2px; }
+  .door { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 18px; height: 22px; background: #1a2138; border-radius: 4px 4px 0 0; opacity: .55; }
+
+  .you-flag { margin-top: 5px; font-size: 9px; font-weight: 800; letter-spacing: .6px; color: #2a1c00; background: linear-gradient(180deg, var(--amber-2), var(--amber)); padding: 2px 8px; border-radius: 999px; box-shadow: 0 2px 6px rgba(240,168,48,.5); }
+  .bld-name { margin-top: 5px; font-size: 10px; font-weight: 700; color: var(--muted); }
+
+  /* floating stock / backlog badges over a building */
+  .bld-badges { display: flex; gap: 4px; margin-bottom: 5px; }
+  .bb { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 7px; white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
+  .bb.stock { background: rgba(62,201,122,.18); color: #9af0bf; border: 1px solid rgba(62,201,122,.4); }
+  .bb.back  { background: rgba(242,84,91,.2);  color: #ffb3b6; border: 1px solid rgba(242,84,91,.45); }
+  .bb.locked { background: rgba(149,160,192,.16); color: var(--muted); border: 1px solid var(--line); }
+
+  /* crate stack on the roof reflecting inventory */
+  .crates { display: flex; flex-wrap: wrap-reverse; flex-direction: row; gap: 2px; width: 44px; justify-content: center; margin-bottom: 3px; min-height: 9px; }
+  .crate { width: 9px; height: 8px; background: linear-gradient(180deg, #ffd479, #d99526); border: 1px solid #a96f15; border-radius: 1.5px; }
+  .crate.ghost { background: #2a3352; border-color: #39456e; opacity: .5; }
+
+  /* customers cluster at the storefront */
+  .customers { position: absolute; left: 6%; bottom: 31%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; z-index: 4; }
+  .cust-label { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 4px; }
+  .cust-row { display: flex; gap: 2px; }
+
+  /* ---- people ---- */
+  .person { width: 13px; display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
+  .person .head { width: 8px; height: 8px; border-radius: 50%; background: #f1c79a; }
+  .person .body { width: 12px; height: 15px; margin-top: -1px; border-radius: 6px 6px 3px 3px; }
+  .person.walking { animation: walkbob .35s ease-in-out infinite; }
+  @keyframes walkbob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+
+  /* ---- trucks ---- */
+  .truck { position: absolute; bottom: 7%; left: 0; transform: translateX(-50%); z-index: 7; }
+  .truck .rig { position: relative; display: flex; align-items: flex-end; filter: drop-shadow(0 6px 4px rgba(0,0,0,.45)); }
+  .truck .cab { width: 15px; height: 16px; background: linear-gradient(180deg, #6cb3f0, #3b7fd0); border-radius: 4px 5px 2px 2px; border: 1px solid #2c63a8; }
+  .truck .cab::after { content: ""; position: absolute; }
+  .truck .trailer { width: 38px; height: 23px; margin-left: -1px; background: linear-gradient(180deg, #eef2fb, #b9c4e0); border: 1px solid #8d99bd; border-radius: 2px 3px 3px 2px; }
+  .truck .wheel { position: absolute; bottom: -4px; width: 8px; height: 8px; border-radius: 50%; background: #11151f; border: 1.5px solid #3a4760; }
+  .truck .wheel.w1 { left: 6px; } .truck .wheel.w2 { left: 30px; } .truck .wheel.w3 { left: 44px; }
+  .truck.moving .wheel { animation: roll .4s linear infinite; }
+  @keyframes roll { to { transform: rotate(360deg); } }
+  .truck .load { position: absolute; top: -15px; left: 22px; transform: translateX(-50%); background: linear-gradient(180deg, var(--amber-2), var(--amber)); color: #2a1c00; font-weight: 800; font-size: 11px; padding: 1px 7px; border-radius: 8px; white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,.4); }
+
+  /* ---- order tickets (fly upstream) ---- */
+  .ticket { position: absolute; bottom: 18%; left: 0; transform: translateX(-50%); z-index: 7;
+    background: #fff7e6; color: #4a3712; border: 1px solid #d8c592; border-radius: 4px;
+    padding: 3px 8px 3px 6px; font-size: 11px; font-weight: 800; white-space: nowrap;
+    box-shadow: 0 4px 7px rgba(0,0,0,.4); }
+  .ticket::before { content: "📋"; margin-right: 4px; font-size: 10px; }
+
+  .scene-caption {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 8;
+    font-size: 12px; font-weight: 700; color: #eaf0ff; background: rgba(12,17,36,.66);
+    border: 1px solid var(--line); padding: 5px 14px; border-radius: 999px; backdrop-filter: blur(3px);
+    opacity: 0; transition: opacity .25s ease; pointer-events: none; white-space: nowrap;
+  }
+  .scene-caption.show { opacity: 1; }
+
+  /* ---------- Overlay (setup + endgame) ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(8,11,20,.78); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+  }
+  .overlay.hidden { display: none; }
+  .modal {
+    background: linear-gradient(180deg, var(--bg-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 18px; padding: 26px; max-width: 640px; width: 100%;
+    box-shadow: var(--shadow); max-height: 92vh; overflow-y: auto;
+  }
+  .modal h2 { margin: 0 0 4px; font-size: 24px; }
+  .modal h2 .logo { margin-right: 6px; }
+  .modal .lead { color: var(--muted); margin: 0 0 18px; font-size: 13.5px; line-height: 1.55; }
+  .field { margin-bottom: 16px; }
+  .field > label { display:block; font-size: 12.5px; color: var(--muted); margin-bottom: 7px; font-weight: 600; letter-spacing:.3px; }
+  .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+  .seg button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    padding: 9px 14px; font-size: 13px; border-radius: 10px;
+  }
+  .seg button.sel { background: rgba(240,168,48,.16); border-color: var(--amber); color: var(--amber-2); }
+  .seg button:hover { border-color: var(--amber); }
+  .rules { background: #11162a; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 4px 0 20px; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .rules b { color: var(--text); }
+  .rules ul { margin: 6px 0 0; padding-left: 18px; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin: 14px 0 6px; }
+  .sum-card { background: #11162a; border:1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .sum-card .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing:.5px; }
+  .sum-card .v { font-size: 22px; font-weight: 800; margin-top: 3px; }
+  .grade { font-size: 13px; line-height: 1.6; color: var(--muted); margin: 14px 0; }
+  .grade b { color: var(--amber-2); }
+  .modal-actions { display:flex; gap: 10px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+
+  /* ---------- Setup wizard ---------- */
+  .modal.wizard { position: relative; min-height: 430px; display: flex; flex-direction: column; }
+  .help-btn {
+    position: absolute; top: 16px; right: 16px; z-index: 2;
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--muted); font-size: 17px; font-weight: 800; line-height: 1;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .help-btn:hover { color: var(--amber-2); border-color: var(--amber); background: #2b3454; }
+
+  .wstep { display: none; flex: 1; flex-direction: column; }
+  .wstep.active { display: flex; animation: stepIn .28s ease both; }
+  @keyframes stepIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
+
+  /* welcome */
+  .welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px 6px; }
+  .welcome-logo { font-size: 64px; filter: drop-shadow(0 6px 16px rgba(240,168,48,.45)); margin-bottom: 6px; animation: floaty 3s ease-in-out infinite; }
+  @keyframes floaty { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-7px) rotate(3deg); } }
+  .welcome h2 { font-size: 27px; margin: 6px 0 10px; }
+  .welcome .lead { max-width: 420px; margin: 0 0 26px; }
+  .btn-primary.big { font-size: 17px; padding: 14px 34px; }
+  .link-btn { background: none; border: none; color: var(--muted); font-size: 13px; margin-top: 16px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .link-btn:hover { color: var(--amber-2); }
+
+  /* question steps */
+  .wstep-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .back-btn { background: none; border: none; color: var(--muted); font-size: 13.5px; cursor: pointer; padding: 6px 4px; }
+  .back-btn:hover { color: var(--text); }
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: all .2s ease; }
+  .dots i.on { background: var(--amber); width: 22px; border-radius: 5px; }
+  .q { font-size: 21px; margin: 0 0 4px; }
+  .q-sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+
+  .choices { display: flex; flex-direction: column; gap: 9px; }
+  .choice {
+    display: flex; align-items: center; gap: 14px; text-align: left; color: var(--text);
+    background: var(--panel-2); border: 1.5px solid var(--line); border-radius: 13px;
+    padding: 13px 15px; cursor: pointer; transition: transform .08s ease, border-color .15s ease, background .15s ease;
+  }
+  .choice:hover { border-color: var(--amber); background: #2b3454; transform: translateY(-1px); }
+  .choice.sel { border-color: var(--amber); background: rgba(240,168,48,.14); box-shadow: 0 0 0 3px rgba(240,168,48,.18); }
+  .choice .c-ico { font-size: 26px; width: 34px; text-align: center; flex: 0 0 auto; }
+  .choice .c-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .choice .c-body b { font-size: 15px; }
+  .choice .c-body span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  /* advanced-mode toggle on the welcome screen */
+  .adv-switch { display: inline-flex; align-items: center; gap: 9px; margin-top: 22px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+  .adv-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .adv-switch .track { width: 38px; height: 21px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); position: relative; transition: background .18s ease, border-color .18s ease; flex: 0 0 auto; }
+  .adv-switch .knob { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--muted); transition: transform .18s ease, background .18s ease; }
+  .adv-switch input:checked + .track { background: rgba(240,168,48,.35); border-color: var(--amber); }
+  .adv-switch input:checked + .track .knob { transform: translateX(17px); background: var(--amber-2); }
+  .adv-switch .adv-label b { color: var(--amber-2); }
+
+  /* 4th progress dot appears only in advanced mode */
+  .adv-dot { display: none; }
+  .wizard.adv-on .adv-dot { display: block; }
+
+  /* remedy toggle cards (multi-select) */
+  .choice.toggle { justify-content: space-between; }
+  .choice.toggle .switch { flex: 0 0 auto; width: 38px; height: 21px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); position: relative; transition: background .18s ease, border-color .18s ease; }
+  .choice.toggle .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--muted); transition: transform .18s ease, background .18s ease; }
+  .choice.toggle.on { border-color: var(--amber); background: rgba(240,168,48,.12); }
+  .choice.toggle.on .switch { background: rgba(240,168,48,.4); border-color: var(--amber); }
+  .choice.toggle.on .switch::after { transform: translateX(17px); background: var(--amber-2); }
+
+  /* endgame: remedies result */
+  .adv-result { margin-top: 12px; padding: 11px 13px; background: #11162a; border: 1px solid var(--line); border-radius: 10px; }
+  .adv-row { font-size: 12.5px; margin-bottom: 6px; line-height: 1.5; }
+  .adv-row:last-of-type { margin-bottom: 0; }
+  .rem-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; margin: 2px 3px 2px 0; border-radius: 999px; background: rgba(62,201,122,.16); color: #9af0bf; border: 1px solid rgba(62,201,122,.4); }
+  .rem-chip.off { background: rgba(149,160,192,.14); color: var(--muted); border-color: var(--line); }
+  .adv-row .cut { color: var(--green); font-weight: 800; }
+  .adv-foot { margin-top: 8px; font-size: 10.5px; color: var(--muted); font-style: italic; }
+
+  .help-modal .rules b { display: inline-block; margin-top: 10px; }
+  .help-modal .rules b:first-child { margin-top: 0; }
+  .help-modal .rules p { margin: 4px 0 0; }
+
+  /* welcome secondary links */
+  .welcome-links { margin-top: 16px; display: flex; align-items: center; gap: 8px; justify-content: center; }
+  .welcome-links .link-btn { margin-top: 0; }
+  .link-sep { color: var(--line); }
+
+  /* endgame "saved" note */
+  .saved-note { font-size: 12px; color: var(--green); margin: 10px 0 2px; }
+
+  /* ---------- Scores history ---------- */
+  .scores-modal { max-width: 560px; }
+  .scores-list { max-height: 52vh; overflow-y: auto; margin: 6px 0 4px; display: flex; flex-direction: column; gap: 8px; }
+  .scores-empty { text-align: center; color: var(--muted); font-size: 13px; padding: 30px 10px; line-height: 1.6; }
+  .score-row { background: #11162a; border: 1px solid var(--line); border-radius: 11px; padding: 10px 13px; }
+  .score-row.best { border-color: var(--amber); background: rgba(240,168,48,.08); box-shadow: 0 0 0 1px rgba(240,168,48,.25); }
+  .sr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .sr-setup { font-size: 12.5px; color: var(--text); min-width: 0; }
+  .sr-setup b { font-weight: 700; }
+  .sr-rem { letter-spacing: 1px; }
+  .sr-best { flex: 0 0 auto; font-size: 11px; font-weight: 800; color: var(--amber-2); }
+  .sr-date { flex: 0 0 auto; font-size: 10.5px; color: var(--muted); }
+  .sr-metrics { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); }
+  .sr-metrics b { font-weight: 800; }
+
+  .footer-note { text-align:center; color: var(--muted); font-size: 11.5px; margin-top: 24px; }
+
+  /* ===================== Mobile ===================== */
+  @media (max-width: 640px) {
+    body { padding: 10px 10px 48px; }
+    header.top { gap: 10px; }
+    .brand .logo { font-size: 24px; }
+    .brand h1 { font-size: 16.5px; }
+    .brand p { display: none; }
+    .scoreboard { gap: 7px; width: 100%; }
+    .score { min-width: 0; flex: 1; padding: 6px 8px; }
+    .score .label { font-size: 9px; }
+    .score .val { font-size: 15px; }
+    #btn-help-hdr, #btn-restart { padding: 8px 10px; font-size: 12px; }
+
+    /* scene scales so buildings never overlap on a narrow screen */
+    .scene { height: 210px; perspective: 620px; }
+    .building, .brewery, .customers { bottom: 35%; }
+    .iso { width: 48px; height: 38px; --d: 10px; }
+    .iso .top { width: 48px; }
+    .iso .right { height: 38px; }
+    .iso .front .ico { font-size: 16px; top: 4px; }
+    .iso .front .nm { font-size: 7px; bottom: 3px; }
+    .door { width: 12px; height: 14px; }
+    .bld-badges { margin-bottom: 3px; }
+    .bb { font-size: 8.5px; padding: 1px 4px; }
+    .crates { width: 30px; }
+    .crate { width: 6px; height: 6px; }
+    .you-flag { font-size: 7.5px; padding: 1px 5px; }
+    .cust-label, .bld-name { font-size: 8px; }
+    .truck .trailer { width: 28px; height: 17px; }
+    .truck .cab { width: 11px; height: 12px; }
+    .truck .wheel { width: 6px; height: 6px; }
+    .truck .wheel.w2 { left: 22px; } .truck .wheel.w3 { left: 33px; }
+    .truck .load, .ticket { font-size: 9.5px; padding: 1px 5px; }
+    .person .head { width: 6px; height: 6px; }
+    .person .body { width: 9px; height: 11px; }
+    .scene-caption { font-size: 10px; padding: 4px 10px; top: 8px; }
+
+    /* controls stack, button full width */
+    .controls { flex-direction: column; align-items: stretch; gap: 10px; padding: 11px 13px; }
+    .controls .btn-primary { width: 100%; }
+    .tip { min-width: 0; text-align: center; }
+
+    /* modal / wizard */
+    .modal { padding: 18px 15px; }
+    .modal.wizard { min-height: 360px; }
+    .welcome-logo { font-size: 50px; }
+    .welcome h2 { font-size: 21px; }
+    .welcome .lead { font-size: 12.5px; margin-bottom: 20px; }
+    .q { font-size: 18px; }
+    .q-sub { font-size: 12px; margin-bottom: 14px; }
+    .choice { padding: 11px 12px; gap: 11px; }
+    .choice .c-ico { font-size: 21px; width: 26px; }
+    .choice .c-body b { font-size: 14px; }
+    .choice .c-body span { font-size: 11px; }
+    .help-btn { top: 12px; right: 12px; width: 30px; height: 30px; font-size: 15px; }
+    .summary-grid { grid-template-columns: 1fr 1fr; }
+    .panel { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===================== Header ===================== -->
+  <header class="top">
+    <div class="brand">
+      <span class="logo">🍺</span>
+      <div>
+        <h1>The Beer Distribution Game</h1>
+        <p id="subtitle">Manage your link in the supply chain — keep stock flowing, keep costs low.</p>
+      </div>
+    </div>
+    <div class="scoreboard">
+      <div class="score"><div class="label">Week</div><div class="val" id="sb-week">—</div></div>
+      <div class="score cost"><div class="label" id="sb-cost-label">Your Cost</div><div class="val" id="sb-cost">$0</div></div>
+      <div class="score total"><div class="label">Chain Total</div><div class="val" id="sb-total">$0</div></div>
+      <button class="btn-ghost" id="btn-scores" style="align-self:center" title="Past scores">📊 Scores</button>
+      <button class="btn-ghost" id="btn-help-hdr" style="align-self:center" title="How to play">? Help</button>
+      <button class="btn-ghost" id="btn-restart" style="align-self:center">↻ New Game</button>
+    </div>
+  </header>
+
+  <!-- ===================== 3D Scene ===================== -->
+  <div class="scene" id="scene">
+    <div class="scene-ground"></div>
+    <div class="scene-road"></div>
+    <div class="scene-buildings" id="scene-buildings"><!-- built by JS --></div>
+    <div class="scene-street" id="scene-street"><!-- trucks/people/tickets spawn here --></div>
+    <div class="scene-caption" id="scene-caption"></div>
+  </div>
+
+  <!-- ===================== Board ===================== -->
+  <div class="board-wrap">
+    <div class="board" id="board"><!-- built by JS --></div>
+  </div>
+
+  <!-- ===================== Controls ===================== -->
+  <div class="controls">
+    <div class="tip" id="tip">Set your order, then advance the week.</div>
+    <button class="btn-primary" id="btn-advance">Place Order&nbsp; ▶&nbsp; Advance Week</button>
+  </div>
+
+  <!-- ===================== Panels ===================== -->
+  <div class="panels">
+    <div class="panel">
+      <h3>📈 Orders each week <span style="color:var(--muted);font-weight:400">(the bullwhip)</span></h3>
+      <p class="hint" id="hint-orders">Your orders vs. the demand you receive. The whole chain is revealed at the end.</p>
+      <svg class="chart" id="chart-orders" viewBox="0 0 560 210" preserveAspectRatio="none"></svg>
+      <div class="legend" id="legend-orders"></div>
+    </div>
+    <div class="panel">
+      <h3>📦 Net inventory each week</h3>
+      <p class="hint" id="hint-inv">Above zero = stock on hand. Below zero = backlog piling up.</p>
+      <svg class="chart" id="chart-inv" viewBox="0 0 560 210" preserveAspectRatio="none"></svg>
+      <div class="legend" id="legend-inv"></div>
+    </div>
+  </div>
+
+  <p class="footer-note">A faithful single-player take on MIT's classic Beer Game · holding $0.50/unit/wk · backorder $1.00/unit/wk</p>
+</div>
+
+<!-- ===================== Setup overlay ===================== -->
+<div class="overlay" id="setup-overlay">
+  <div class="modal wizard">
+    <button class="help-btn" id="btn-help" title="How to play" aria-label="How to play">?</button>
+
+    <!-- Step 0 — Welcome -->
+    <div class="wstep active" data-step="0">
+      <div class="welcome">
+        <div class="welcome-logo">🍺</div>
+        <h2>The Beer Distribution Game</h2>
+        <p class="lead">Run one link in a beer supply chain. Meet demand, keep your costs low, and try not to crack the whip.</p>
+        <button class="btn-primary big" id="btn-begin">Start Game ▶</button>
+        <div class="welcome-links">
+          <button class="link-btn" id="btn-help-link">How to play</button>
+          <span class="link-sep">·</span>
+          <button class="link-btn" id="btn-welcome-scores">Past scores</button>
+        </div>
+        <label class="adv-switch" id="adv-switch">
+          <input type="checkbox" id="adv-check" />
+          <span class="track"><span class="knob"></span></span>
+          <span class="adv-label">⚙ Advanced — apply the <b>classic bullwhip remedies</b></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Step 1 — Role -->
+    <div class="wstep" data-step="1">
+      <div class="wstep-top">
+        <button class="back-btn" data-back>← Back</button>
+        <div class="dots"><i></i><i></i><i></i><i class="adv-dot"></i></div>
+      </div>
+      <h3 class="q">Which link do you want to play?</h3>
+      <p class="q-sub">You control this stage — the computer runs the rest of the chain.</p>
+      <div class="choices" id="seg-role">
+        <button class="choice" data-role="0"><span class="c-ico">🛒</span><span class="c-body"><b>Retailer</b><span>Faces real customers. The demand you see is genuine.</span></span></button>
+        <button class="choice" data-role="1"><span class="c-ico">🏪</span><span class="c-body"><b>Wholesaler</b><span>One step back — you only see the retailer's orders.</span></span></button>
+        <button class="choice" data-role="2"><span class="c-ico">🚚</span><span class="c-body"><b>Distributor</b><span>Mid-chain. Demand reaches you blurred and delayed.</span></span></button>
+        <button class="choice" data-role="3"><span class="c-ico">🏭</span><span class="c-body"><b>Factory</b><span>You brew the beer — farthest from the customer.</span></span></button>
+        <button class="choice" data-role="all"><span class="c-ico">🎮</span><span class="c-body"><b>All four</b><span>Run every link yourself and feel the whole whip.</span></span></button>
+      </div>
+    </div>
+
+    <!-- Step 2 — Demand -->
+    <div class="wstep" data-step="2">
+      <div class="wstep-top">
+        <button class="back-btn" data-back>← Back</button>
+        <div class="dots"><i></i><i></i><i></i><i class="adv-dot"></i></div>
+      </div>
+      <h3 class="q">What should customer demand do?</h3>
+      <p class="q-sub">This is the pattern of orders hitting the retailer each week.</p>
+      <div class="choices" id="seg-demand">
+        <button class="choice" data-demand="classic"><span class="c-ico">📈</span><span class="c-body"><b>Classic step</b><span>Calm at 4/week, then jumps to 8. The textbook bullwhip trigger.</span></span></button>
+        <button class="choice" data-demand="stable"><span class="c-ico">➖</span><span class="c-body"><b>Stable</b><span>Always 4/week. Best for learning the mechanics.</span></span></button>
+        <button class="choice" data-demand="random"><span class="c-ico">🎲</span><span class="c-body"><b>Random</b><span>Unpredictable swings — real-world chaos.</span></span></button>
+      </div>
+    </div>
+
+    <!-- Step 3 — Length -->
+    <div class="wstep" data-step="3">
+      <div class="wstep-top">
+        <button class="back-btn" data-back>← Back</button>
+        <div class="dots"><i></i><i></i><i></i><i class="adv-dot"></i></div>
+      </div>
+      <h3 class="q">How long is the season?</h3>
+      <p class="q-sub">Pick a length to jump straight into the game.</p>
+      <div class="choices" id="seg-weeks">
+        <button class="choice" data-weeks="20"><span class="c-ico">⏱️</span><span class="c-body"><b>20 weeks</b><span>A quick game.</span></span></button>
+        <button class="choice" data-weeks="30"><span class="c-ico">📅</span><span class="c-body"><b>30 weeks</b><span>The standard length.</span></span></button>
+        <button class="choice" data-weeks="52"><span class="c-ico">🗓️</span><span class="c-body"><b>52 weeks</b><span>A full year — the real test.</span></span></button>
+      </div>
+    </div>
+
+    <!-- Step 4 — Bullwhip remedies (advanced only) -->
+    <div class="wstep" data-step="4">
+      <div class="wstep-top">
+        <button class="back-btn" data-back>← Back</button>
+        <div class="dots adv-dots"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <h3 class="q">🎓 Roll out bullwhip remedies</h3>
+      <p class="q-sub">The proven cures for the bullwhip. Toggle any across the chain, then play — and watch the whip shrink.</p>
+      <div class="choices toggles" id="seg-remedies">
+        <button class="choice toggle" data-rem="infoShare"><span class="c-ico">📡</span><span class="c-body"><b>Information sharing</b><span>Every stage sees real customer demand (POS), not just distorted orders.</span></span><span class="switch"></span></button>
+        <button class="choice toggle" data-rem="fastLogistics"><span class="c-ico">🚚</span><span class="c-body"><b>Shorter lead times</b><span>Halve ordering &amp; shipping delays — less in the pipeline to overshoot.</span></span><span class="switch"></span></button>
+        <button class="choice toggle" data-rem="smoothing"><span class="c-ico">📉</span><span class="c-body"><b>Order smoothing</b><span>The chain orders to demand and trusts its supply line, instead of over-reacting.</span></span><span class="switch"></span></button>
+      </div>
+      <button class="btn-primary" id="btn-adv-start" style="margin-top:16px;width:100%">Start Game ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Help overlay ===================== -->
+<div class="overlay hidden" id="help-overlay">
+  <div class="modal help-modal">
+    <button class="help-btn" id="btn-help-close" title="Close" aria-label="Close">✕</button>
+    <h2><span class="logo">🍺</span>How to play</h2>
+    <p class="lead">You run one link in a four-stage beer supply chain:
+      <b>Retailer → Wholesaler → Distributor → Factory</b>. Orders flow upstream; beer flows
+      back downstream — but everything takes time to arrive.</p>
+    <div class="rules">
+      <b>🎯 Your goal</b>
+      <p>Keep your total cost as low as possible over the season by ordering just enough beer — not too much, not too little.</p>
+      <b>🗓️ How a week works (in order):</b>
+      <ul>
+        <li>📥 Shipments that were in transit arrive into your <b>inventory</b>.</li>
+        <li>🧾 You receive this week's <b>order</b> from downstream — fill it from stock; anything you can't fill becomes <b>backlog</b> (you still owe it).</li>
+        <li>💸 You're charged <b>$0.50</b> per unit held in stock and <b>$1.00</b> per unit of backlog.</li>
+        <li>📤 You decide how much to <b>order</b> from your supplier. Orders take 2 weeks to reach them, and shipments take another 2 to arrive.</li>
+      </ul>
+      <b>🧮 The catch — your supply line</b>
+      <p>Beer you've already ordered is still in the pipeline (shown as <span style="color:var(--blue)">Pipeline</span>). Forget about it and you'll panic-order, get flooded weeks later, then slam the brakes.</p>
+      <b>👁️ You're in the dark</b>
+      <p>Unless you're the <b>Retailer</b>, you can't see real customer demand — only the orders your own customer places (which are already distorted). True demand shows up as <b>?</b> and is revealed when the season ends. That blind spot is exactly why upstream players over-react.</p>
+      <b>🌊 The bullwhip effect</b>
+      <p>That over-reaction, amplified at every stage, makes upstream orders swing far wider than real customer demand. Watching it happen — and avoiding it — is the whole game.</p>
+      <b>🎓 Advanced: bullwhip remedies</b>
+      <p>Turn on <b>Advanced mode</b> at the start to roll out the classic, well-studied cures for the bullwhip and watch it shrink:</p>
+      <ul>
+        <li>📡 <b>Information sharing</b> — the chain shares real point-of-sale demand, so upstream stages stop forecasting off distorted orders.</li>
+        <li>🚚 <b>Shorter lead times</b> — faster ordering &amp; shipping means less in the pipeline to overshoot.</li>
+        <li>📉 <b>Order smoothing</b> — order to demand and account for the supply line, instead of chasing and over-reacting.</li>
+      </ul>
+      <p>The end-of-season screen shows how much each combination tamed the bullwhip on your exact demand.</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" id="btn-help-got">Got it ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Endgame overlay ===================== -->
+<div class="overlay hidden" id="end-overlay">
+  <div class="modal">
+    <h2 id="end-title">🏁 Season complete</h2>
+    <p class="lead" id="end-lead"></p>
+    <div class="summary-grid" id="end-grid"></div>
+    <div class="grade" id="end-grade"></div>
+    <div class="saved-note" id="end-saved">✓ Saved to your scores.</div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="btn-end-review">Review charts</button>
+      <button class="btn-ghost" id="btn-end-scores">📊 Compare scores</button>
+      <button class="btn-primary" id="btn-end-again">Play again ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Scores overlay ===================== -->
+<div class="overlay hidden" id="scores-overlay">
+  <div class="modal scores-modal">
+    <button class="help-btn" id="btn-scores-close" title="Close" aria-label="Close">✕</button>
+    <h2>📊 Your scores</h2>
+    <p class="lead" id="scores-lead">Every completed season is saved here so you can compare settings. Lower cost is better.</p>
+    <div class="scores-list" id="scores-list"></div>
+    <div class="modal-actions" id="scores-actions">
+      <button class="btn-ghost" id="btn-scores-clear">Clear history</button>
+      <button class="btn-primary" id="btn-scores-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   The Beer Distribution Game — single-player engine
+   Supply chain:  Customer → [Retailer] → [Wholesaler] → [Distributor] → [Factory] → Brewery
+   Orders flow upstream (right). Beer flows downstream (left), with delays.
+   ========================================================================= */
+
+const CFG = {
+  STAGES: [
+    { name: "Retailer",    ico: "🛒" },
+    { name: "Wholesaler",  ico: "🏪" },
+    { name: "Distributor", ico: "🚚" },
+    { name: "Factory",     ico: "🏭" },
+  ],
+  SHIP_DELAY: 2,      // weeks for a shipment to travel between stages
+  ORDER_DELAY: 2,     // weeks for an order to travel between stages
+  HOLDING: 0.5,       // $/unit/week held in inventory
+  BACKORDER: 1.0,     // $/unit/week of unfilled backlog
+  INIT_INV: 12,       // starting on-hand at every stage
+  INIT_FLOW: 4,       // units pre-loaded in every pipeline slot (equilibrium demand)
+};
+
+const COLORS = ["#f0a830", "#5aa9f0", "#3ec97a", "#b07bf0"]; // per-stage chart colors
+const DEMAND_COLOR = "#e8ecf6";
+
+/* classic bullwhip remedies offered in advanced mode */
+const REMEDIES = {
+  infoShare:     { ico: "📡", name: "Information sharing" },
+  fastLogistics: { ico: "🚚", name: "Shorter lead times" },
+  smoothing:     { ico: "📉", name: "Order smoothing" },
+};
+
+/* ---- chosen options (filled in on setup) ---- */
+/* adv = advanced "bullwhip remedies" — the classic supply-chain cures. */
+let opts = {
+  role: 0, demand: "classic", weeks: 30,
+  adv: { enabled: false, infoShare: false, fastLogistics: false, smoothing: false },
+};
+
+/* ---- live game state ---- */
+let S = null;
+
+/* ----------------------------------------------------------------------- */
+/* Demand generator                                                         */
+/* ----------------------------------------------------------------------- */
+function buildDemand(pattern, weeks) {
+  const d = [];
+  // fresh seed each game so "Random" actually differs between playthroughs
+  let seed = (Date.now() ^ (Math.random() * 0x7fffffff)) & 0x7fffffff;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  if (pattern === "stable") {
+    for (let w = 1; w <= weeks; w++) d.push(4);
+  } else if (pattern === "classic") {
+    for (let w = 1; w <= weeks; w++) d.push(w < 5 ? 4 : 8);
+  } else { // random: steady, then a bounded random walk with one real step
+    let v = 4;
+    for (let w = 1; w <= weeks; w++) {
+      if (w < 5) { d.push(4); continue; }
+      if (w === 6) v = 8;                       // a genuine demand shock
+      v += Math.round((rnd() - 0.5) * 3);       // wobble
+      v = Math.max(2, Math.min(12, v));
+      d.push(v);
+    }
+  }
+  return d;
+}
+
+/* ----------------------------------------------------------------------- */
+/* Game setup                                                               */
+/* ----------------------------------------------------------------------- */
+function newGame() {
+  const n = 4;
+  const adv = Object.assign({ enabled:false, infoShare:false, fastLogistics:false, smoothing:false }, opts.adv);
+  // remedy: shorter lead times — halve ordering & shipping delays
+  const shipDelay  = adv.fastLogistics ? 1 : CFG.SHIP_DELAY;
+  const orderDelay = adv.fastLogistics ? 1 : CFG.ORDER_DELAY;
+  S = {
+    week: 0,
+    weeks: opts.weeks,
+    over: false,
+    adv, shipDelay, orderDelay,
+    sharedDemand: CFG.INIT_FLOW,              // smoothed POS demand (used when info is shared)
+    demand: buildDemand(opts.demand, opts.weeks),
+    inventory: Array(n).fill(CFG.INIT_INV),
+    backlog:   Array(n).fill(0),
+    onOrder:   Array(n).fill(CFG.INIT_FLOW * (shipDelay + orderDelay)),  // supply line
+    cost:      Array(n).fill(0),
+    // pipelines: front element [0] arrives THIS coming week
+    shipQ:  Array.from({length:n}, () => Array(shipDelay).fill(CFG.INIT_FLOW)),
+    orderQ: Array.from({length:n}, () => Array(orderDelay).fill(CFG.INIT_FLOW)),
+    expDemand: Array(n).fill(CFG.INIT_FLOW),  // AI's smoothed demand estimate
+    lastOrder: Array(n).fill(CFG.INIT_FLOW),
+    incomingOrder: Array(n).fill(CFG.INIT_FLOW), // order being filled this week (display)
+    arriving:  Array(n).fill(CFG.INIT_FLOW),     // shipment arriving this week (display)
+    received:  Array(n).fill(CFG.INIT_FLOW),     // shipment that arrived this week (truck load)
+    lastShipped: Array(n).fill(CFG.INIT_FLOW),
+    history: {
+      demand:   [],
+      orders:   Array.from({length:n}, () => []),
+      incoming: Array.from({length:n}, () => []),  // order each stage received that week
+      netInv:   Array.from({length:n}, () => []),
+    },
+  };
+}
+
+function isPlayer(i) { return opts.role === "all" || opts.role === i; }
+
+/* True end-customer demand is hidden from anyone upstream of the Retailer
+   until the season ends — you only see the orders your own customer places.
+   Remedy: information sharing reveals real POS demand to the whole chain. */
+function demandHidden() {
+  if (S && S.adv && S.adv.infoShare) return false;
+  return !(opts.role === 0 || opts.role === "all" || S.over);
+}
+
+/* Fog of war: you only see your own station until the season ends. */
+function knowsStage(i) { return isPlayer(i) || S.over; }
+/* A transit link between two stages is visible if either end is you. */
+function linkKnown(a, b) { return isPlayer(a) || isPlayer(b) || S.over; }
+
+/* ----------------------------------------------------------------------- */
+/* AI ordering policy — anchor & adjust, partly supply-line aware.          */
+/* Under-weighting the supply line is exactly what makes real players       */
+/* over-order, so the AI does it a little too: realistic, instructive.      */
+/* ----------------------------------------------------------------------- */
+function aiOrder(i) {
+  // remedy: information sharing — forecast on real POS demand, not distorted orders
+  const d = S.adv.infoShare ? S.sharedDemand : S.expDemand[i];
+  const targetInv = CFG.INIT_INV;                                   // desired on-hand
+  // pipeline is read here AFTER this week's shipment already arrived, so the
+  // steady-state level is (lead time − 1)·d — targeting the full lead time would
+  // make the AI perpetually over-order by one unit and drift upward.
+  const targetSL  = d * (S.shipDelay + S.orderDelay - 1);           // desired pipeline
+  const invGap = targetInv - (S.inventory[i] - S.backlog[i]);
+  const slGap  = targetSL  - S.onOrder[i];
+  // remedy: order smoothing — fully account for the supply line and react gently,
+  // instead of under-weighting it (which is what amplifies orders upstream).
+  const aInv = S.adv.smoothing ? 0.18 : 0.30;
+  const aSL  = S.adv.smoothing ? 0.18 : 0.25;
+  const order = d + aInv * invGap + aSL * slGap;
+  return Math.max(0, Math.round(order));
+}
+
+/* a disciplined "smooth" order for the player's own stage — shown as a coaching
+   hint when the order-smoothing remedy is enabled */
+function suggestedOrder(i) {
+  const d = S.adv.infoShare ? S.sharedDemand : S.incomingOrder[i];
+  const targetSL = d * (S.shipDelay + S.orderDelay - 1);
+  const invGap = CFG.INIT_INV - (S.inventory[i] - S.backlog[i]);
+  const slGap  = targetSL - S.onOrder[i];
+  return Math.max(0, Math.round(d + 0.18 * invGap + 0.18 * slGap));
+}
+
+/* ----------------------------------------------------------------------- */
+/* Advance one week                                                         */
+/* orders: array[4] of the order each stage places (player inputs filled).  */
+/* ----------------------------------------------------------------------- */
+function stepWeek(orders) {
+  const n = 4;
+  S.week++;
+  const custDemand = S.demand[S.week - 1];
+
+  // --- Phase A: receive shipments, read incoming orders ---
+  const orderIn = Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    const arrived = S.shipQ[i].shift();
+    S.inventory[i] += arrived;
+    S.received[i] = arrived;              // units that just rolled in (for the delivery truck)
+    S.onOrder[i] = Math.max(0, S.onOrder[i] - arrived);
+    S.arriving[i] = S.shipQ[i][0] ?? 0;  // what's arriving NEXT week (for display)
+
+    if (i === 0) orderIn[i] = custDemand;             // retailer hears the customer directly
+    else         orderIn[i] = S.orderQ[i].shift();    // others read their order pipeline
+    S.incomingOrder[i] = orderIn[i];
+  }
+
+  // --- Phase B: fill demand, ship downstream ---
+  const shipped = Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    const need = orderIn[i] + S.backlog[i];
+    const ship = Math.min(S.inventory[i], need);
+    S.inventory[i] -= ship;
+    S.backlog[i] = need - ship;
+    shipped[i] = ship;
+    S.lastShipped[i] = ship;
+    if (i > 0) S.shipQ[i - 1].push(ship);  // beer travels to downstream stage
+    // i === 0 ships to the customer → leaves the system
+  }
+
+  // --- Phase C: charge costs ---
+  for (let i = 0; i < n; i++) {
+    S.cost[i] += CFG.HOLDING * S.inventory[i] + CFG.BACKORDER * S.backlog[i];
+  }
+
+  // --- AI demand estimate (exp. smoothing) updates after seeing the order ---
+  for (let i = 0; i < n; i++) {
+    if (!isPlayer(i)) S.expDemand[i] = 0.75 * S.expDemand[i] + 0.25 * orderIn[i];
+  }
+  // shared POS demand signal (used by every stage when info sharing is on)
+  S.sharedDemand = 0.7 * S.sharedDemand + 0.3 * custDemand;
+
+  // --- Phase D: place orders upstream ---
+  for (let i = 0; i < n; i++) {
+    let o = isPlayer(i) ? orders[i] : aiOrder(i);
+    o = Math.max(0, Math.round(o || 0));
+    S.lastOrder[i] = o;
+    S.onOrder[i] += o;
+    if (i < n - 1) S.orderQ[i + 1].push(o);  // order travels to supplier
+    else           S.shipQ[i].push(o);        // factory: production order → own brewery pipeline
+  }
+
+  // --- record history ---
+  S.history.demand.push(custDemand);
+  for (let i = 0; i < n; i++) {
+    S.history.orders[i].push(S.lastOrder[i]);
+    S.history.incoming[i].push(S.incomingOrder[i]);
+    S.history.netInv[i].push(S.inventory[i] - S.backlog[i]);
+  }
+
+  if (S.week >= S.weeks) S.over = true;
+}
+
+/* ======================================================================= */
+/* Rendering                                                                */
+/* ======================================================================= */
+const $ = (id) => document.getElementById(id);
+
+function fmt$(x) { return "$" + Math.round(x).toLocaleString(); }
+
+function render() {
+  $("sb-week").textContent = S.over ? `${S.weeks}/${S.weeks}` : `${S.week}/${S.weeks}`;
+  const playerCost = opts.role === "all"
+    ? S.cost.reduce((a,b)=>a+b,0)
+    : S.cost[opts.role];
+  $("sb-cost-label").textContent = opts.role === "all" ? "Total Cost" : "Your Cost";
+  $("sb-cost").textContent = fmt$(playerCost);
+  $("sb-total").textContent = fmt$(S.cost.reduce((a,b)=>a+b,0));
+
+  buildBoard();
+  renderScene();
+  drawOrdersChart();
+  drawInvChart();
+  updateTip();
+
+  const adv = $("btn-advance");
+  adv.classList.remove("loading");
+  adv.style.removeProperty("--anim");
+  adv.disabled = S.over;
+  adv.textContent = S.over ? "Season complete" : "Place Order  ▶  Advance Week";
+}
+
+function chip(val, cls) { return `<div class="chip ${cls}">${val}</div>`; }
+
+function connectorHTML(i) {
+  // pipeline between stage i (left / customer) and stage i+1 (right / supplier)
+  const known = linkKnown(i, i + 1);
+  const orderChips = S.orderQ[i+1].map(v => chip(known ? v : "?", "order")).join("");  // orders heading right →
+  const beerChips  = S.shipQ[i].map(v => chip(known ? v : "?", "beer")).join("");       // beer heading left ←
+  return `
+    <div class="connector">
+      <div class="lane orders">
+        <div class="lbl">orders <span class="arrow">→</span></div>
+        <div class="chips">${orderChips}</div>
+      </div>
+      <div class="lane beer">
+        <div class="lbl"><span class="arrow">←</span> beer</div>
+        <div class="chips">${beerChips}</div>
+      </div>
+    </div>`;
+}
+
+function stationHTML(i) {
+  const st = CFG.STAGES[i];
+  const me = isPlayer(i);
+
+  // fog of war — other stations are hidden until the season ends
+  if (!knowsStage(i)) {
+    return `
+      <div class="station locked-stn">
+        <div class="head">
+          <div class="title"><span class="ico">${st.ico}</span>${st.name}</div>
+          <span class="tag ai">AI</span>
+        </div>
+        <div class="locked-body">
+          <div class="lk">🔒</div>
+          <div class="lk-t">Hidden</div>
+          <div class="lk-s">revealed at season's end</div>
+        </div>
+      </div>`;
+  }
+
+  const inv = S.inventory[i], back = S.backlog[i];
+  const net = inv - back;
+
+  // stock bar: scale to a sensible max
+  const scaleMax = 30;
+  const isNeg = net < 0;
+  const h = Math.min(100, Math.abs(net) / scaleMax * 100);
+
+  const suggest = (me && !S.over && S.adv && S.adv.smoothing)
+    ? `<div class="suggest" title="A disciplined, smoothed order">💡 suggested: <b>${suggestedOrder(i)}</b></div>` : "";
+  const control = me
+    ? `<div class="order-input">
+         <label>Your order to supplier</label>
+         <div class="row">
+           <button class="stepbtn" data-step="-1" data-i="${i}">−</button>
+           <input type="number" min="0" id="order-${i}" value="${S.lastOrder[i]}" />
+           <button class="stepbtn" data-step="1" data-i="${i}">+</button>
+         </div>
+         ${suggest}
+       </div>`
+    : `<div class="ai-order">ordered last week: <b>${S.lastOrder[i]}</b></div>`;
+
+  return `
+    <div class="station ${me ? "player" : ""}">
+      <div class="head">
+        <div class="title"><span class="ico">${st.ico}</span>${st.name}</div>
+        <span class="tag ${me ? "you" : "ai"}">${me ? "YOU" : "AI"}</span>
+      </div>
+
+      <div class="stockwrap">
+        <div class="stockbar ${isNeg ? "neg" : ""}">
+          <div class="cap">${isNeg ? "backlog" : "in stock"}</div>
+          <div class="fill" style="height:${h}%"></div>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric inv"><span class="m-l">Stock</span><span class="m-v">${inv}</span></div>
+        <div class="metric back"><span class="m-l">Backlog</span><span class="m-v">${back}</span></div>
+        <div class="metric dem"><span class="m-l">Demand</span><span class="m-v">${(i === 0 && demandHidden()) ? "?" : S.incomingOrder[i]}</span></div>
+        <div class="metric sl"><span class="m-l">Pipeline</span><span class="m-v">${S.onOrder[i]}</span></div>
+        <div class="metric arr"><span class="m-l">Arriving</span><span class="m-v">${S.arriving[i]}</span></div>
+        <div class="metric cost"><span class="m-l">Cost</span><span class="m-v">${fmt$(S.cost[i])}</span></div>
+      </div>
+
+      ${control}
+    </div>`;
+}
+
+function buildBoard() {
+  const hide = demandHidden();
+  const custRaw = S.over ? S.demand[S.weeks - 1] : (S.demand[S.week] ?? S.demand[S.weeks - 1]);
+  const custNow = hide ? "?" : custRaw;
+  const demandChip = hide ? "?" : S.incomingOrder[0];
+  const custBeer = knowsStage(0) ? S.lastShipped[0] : "?";   // retailer→customer shipment
+  const parts = [];
+  // left endcap: customer
+  parts.push(`
+    <div class="endcap customer">
+      <div class="emoji">🧑‍🤝‍🧑</div>
+      <div class="name">Customers</div>
+      <div class="sub">${custNow}</div>
+      <div style="font-size:10px">want next</div>
+    </div>`);
+  // tiny connector customer→retailer
+  parts.push(`
+    <div class="connector">
+      <div class="lane orders"><div class="lbl">demand <span class="arrow">→</span></div>
+        <div class="chips">${chip(demandChip, "order")}</div></div>
+      <div class="lane beer"><div class="lbl"><span class="arrow">←</span> beer</div>
+        <div class="chips">${chip(custBeer, "beer")}</div></div>
+    </div>`);
+
+  for (let i = 0; i < 4; i++) {
+    parts.push(stationHTML(i));
+    if (i < 3) parts.push(connectorHTML(i));
+  }
+
+  // right endcap: brewery / production
+  parts.push(`
+    <div class="connector">
+      <div class="lane orders"><div class="lbl">produce <span class="arrow">→</span></div>
+        <div class="chips">${chip(S.lastOrder[3], "order")}</div></div>
+      <div class="lane beer"><div class="lbl"><span class="arrow">←</span> brew</div>
+        <div class="chips">${S.shipQ[3].map(v=>chip(v,"beer")).join("")}</div></div>
+    </div>`);
+  parts.push(`
+    <div class="endcap">
+      <div class="emoji">🏭</div>
+      <div class="name">Brewery</div>
+      <div class="sub" style="color:var(--amber)">∞</div>
+      <div style="font-size:10px">production</div>
+    </div>`);
+
+  $("board").innerHTML = parts.join("");
+
+  // wire +/- stepper buttons
+  document.querySelectorAll(".stepbtn").forEach(b => {
+    b.addEventListener("click", () => {
+      const inp = $("order-" + b.dataset.i);
+      const v = Math.max(0, (parseInt(inp.value,10) || 0) + parseInt(b.dataset.step,10));
+      inp.value = v;
+    });
+  });
+  // Enter to advance
+  document.querySelectorAll('.order-input input').forEach(inp => {
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") advance(); });
+  });
+}
+
+/* ---- tip / coaching line ---- */
+function updateTip() {
+  const tip = $("tip");
+  if (S.over) { tip.innerHTML = "Season over — see your results, or start a new game."; return; }
+  if (opts.role === "all") {
+    tip.innerHTML = "You control <b>all four</b> stations. Set each order, then advance. Mind every supply line!";
+    return;
+  }
+  const i = opts.role;
+  const back = S.backlog[i], sl = S.onOrder[i], d = S.incomingOrder[i];
+  if (S.week === 0) {
+    tip.innerHTML = "Everything starts in balance at <b>4/week</b>. Order to match demand — and remember beer already in your <b>pipeline</b>.";
+  } else if (back > 0 && sl >= d * 3) {
+    tip.innerHTML = `You're backlogged (${back}), but <b>${sl}</b> units are already in your pipeline. Beer is coming — don't panic-order.`;
+  } else if (back > 0) {
+    tip.innerHTML = `Backlog is <b>${back}</b>. You owe beer downstream — but check your pipeline before ordering big.`;
+  } else if (S.inventory[i] > 24) {
+    tip.innerHTML = `Stock is piling up (<b>${S.inventory[i]}</b>). Holding costs add up — maybe ease off ordering.`;
+  } else {
+    tip.innerHTML = `Demand this week: <b>${d}</b>. In pipeline: <b>${sl}</b>. Order what keeps you near balance.`;
+  }
+}
+
+/* ======================================================================= */
+/* Charts (tiny dependency-free SVG line charts)                            */
+/* ======================================================================= */
+function lineChart(svgId, legendId, series, opts2) {
+  const svg = $(svgId);
+  const W = 560, H = 210, padL = 34, padR = 10, padT = 12, padB = 22;
+  const weeks = S.weeks;
+  let min = opts2.min, max = opts2.max;
+  series.forEach(s => s.data.forEach(v => { if (v < min) min = v; if (v > max) max = v; }));
+  if (max === min) max = min + 1;
+  const xOf = (k) => padL + (weeks <= 1 ? 0 : (k / (weeks - 1)) * (W - padL - padR));
+  const yOf = (v) => padT + (1 - (v - min) / (max - min)) * (H - padT - padB);
+
+  let svgParts = [];
+  // grid + y labels
+  const ticks = 4;
+  for (let t = 0; t <= ticks; t++) {
+    const v = min + (max - min) * t / ticks;
+    const y = yOf(v);
+    svgParts.push(`<line class="grid" x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}" />`);
+    svgParts.push(`<text x="${padL-5}" y="${(y+3).toFixed(1)}" text-anchor="end">${Math.round(v)}</text>`);
+  }
+  // zero line emphasis (for inventory chart)
+  if (min < 0 && max > 0) {
+    const yz = yOf(0);
+    svgParts.push(`<line class="axis" x1="${padL}" y1="${yz.toFixed(1)}" x2="${W-padR}" y2="${yz.toFixed(1)}" stroke="#4a5680" />`);
+  }
+  // x labels (a few)
+  const xlabels = Math.min(weeks, 6);
+  for (let t = 0; t <= xlabels; t++) {
+    const k = Math.round((weeks - 1) * t / xlabels);
+    const x = xOf(k);
+    svgParts.push(`<text x="${x.toFixed(1)}" y="${H-6}" text-anchor="middle">${k+1}</text>`);
+  }
+  // series
+  series.forEach(s => {
+    if (s.data.length === 0) return;
+    const pts = s.data.map((v,k) => `${xOf(k).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+    const w = s.width || 2;
+    const dash = s.dash ? `stroke-dasharray="${s.dash}"` : "";
+    svgParts.push(`<polyline fill="none" stroke="${s.color}" stroke-width="${w}" ${dash} stroke-linejoin="round" stroke-linecap="round" points="${pts}" opacity="${s.dim?0.9:1}"/>`);
+    // marker at last point
+    const lk = s.data.length - 1;
+    svgParts.push(`<circle cx="${xOf(lk).toFixed(1)}" cy="${yOf(s.data[lk]).toFixed(1)}" r="${w+0.5}" fill="${s.color}"/>`);
+  });
+  svg.innerHTML = svgParts.join("");
+
+  // legend
+  $(legendId).innerHTML = series.map(s =>
+    `<span><i style="background:${s.color};${s.dash?'height:0;border-top:3px dashed '+s.color:''}"></i>${s.name}</span>`
+  ).join("");
+}
+
+// full chain is revealed when you control everyone or the season ends
+function fullReveal() { return S.over || opts.role === "all"; }
+
+function drawOrdersChart() {
+  const series = [];
+  if (fullReveal()) {
+    series.push({ name: "Customer demand", color: DEMAND_COLOR, data: S.history.demand, width: 2.5, dash: "4 3" });
+    for (let i = 0; i < 4; i++) {
+      series.push({ name: CFG.STAGES[i].name, color: COLORS[i], data: S.history.orders[i], width: isPlayer(i)?3:2 });
+    }
+  } else {
+    // fog of war: only what YOU observe — the demand you receive vs the orders you place
+    const r = opts.role;
+    const inName = r === 0 ? "Customer demand" : "Demand you receive";
+    series.push({ name: inName, color: DEMAND_COLOR, data: S.history.incoming[r], width: 2.5, dash: "4 3" });
+    series.push({ name: "Your orders", color: COLORS[r], data: S.history.orders[r], width: 3 });
+  }
+  $("hint-orders").textContent = fullReveal()
+    ? "How wildly each stage's orders swing vs. real customer demand — the bullwhip."
+    : "Your orders vs. the demand you receive. The whole chain is revealed at the end.";
+  lineChart("chart-orders", "legend-orders", series, { min: 0, max: 12 });
+}
+
+function drawInvChart() {
+  const series = [];
+  if (fullReveal()) {
+    for (let i = 0; i < 4; i++) {
+      series.push({ name: CFG.STAGES[i].name, color: COLORS[i], data: S.history.netInv[i], width: isPlayer(i)?3:2 });
+    }
+  } else {
+    const r = opts.role;
+    series.push({ name: "Your net inventory", color: COLORS[r], data: S.history.netInv[r], width: 3 });
+  }
+  $("hint-inv").textContent = fullReveal()
+    ? "Each stage's stock (above 0) and backlog (below 0) over the season."
+    : "Above zero = stock on hand. Below zero = backlog piling up.";
+  lineChart("chart-inv", "legend-inv", series, { min: -10, max: 20 });
+}
+
+/* ======================================================================= */
+/* 3D scene — diorama of the supply chain                                   */
+/* ======================================================================= */
+const BLD_CENTER = [20, 40, 60, 80];   // building x-centres (% of scene width)
+const CUST_X = 6, BREWERY_X = 95;
+let sceneEls = [];                      // transient trucks / people / tickets
+let sceneAnims = [];
+
+function personHTML(color) {
+  return `<div class="person"><div class="head"></div><div class="body" style="background:${color}"></div></div>`;
+}
+
+function renderScene() {
+  const wrap = $("scene-buildings");
+  if (!wrap) return;
+  let html = "";
+  // customers loitering at the storefront
+  html += `<div class="customers"><div class="cust-row">${personHTML("#f0a830")}${personHTML("#5aa9f0")}${personHTML("#3ec97a")}</div><div class="cust-label">Customers</div></div>`;
+  // the four stage buildings
+  for (let i = 0; i < 4; i++) {
+    const st = CFG.STAGES[i], me = isPlayer(i), known = knowsStage(i);
+    const inv = S.inventory[i], back = S.backlog[i];
+    // only your own stock is revealed; others show a neutral stack so it isn't leaked
+    const nCrates = known ? Math.min(10, Math.max(0, Math.round(inv / 3))) : 3;
+    let crates = ""; for (let c = 0; c < nCrates; c++) crates += `<span class="crate ${known ? "" : "ghost"}"></span>`;
+    const badges = known
+      ? `<span class="bb stock">📦 ${inv}</span>${back > 0 ? `<span class="bb back">⛔ ${back}</span>` : ""}`
+      : `<span class="bb locked">🔒</span>`;
+    html += `
+      <div class="building ${me ? "me" : ""}" style="left:${BLD_CENTER[i]}%">
+        <div class="bld-badges">${badges}</div>
+        <div class="crates">${crates}</div>
+        <div class="iso">
+          <div class="face top"></div><div class="face right"></div>
+          <div class="face front"><span class="ico">${st.ico}</span><span class="nm">${st.name}</span><span class="door"></span></div>
+        </div>
+        ${me ? `<div class="you-flag">YOU</div>` : `<div class="bld-name">AI</div>`}
+      </div>`;
+  }
+  // brewery (production source) at the far right
+  html += `
+    <div class="brewery" style="left:${BREWERY_X}%">
+      <div class="iso" style="--front:#4a3a5e;--top:#6a5488;--side:#352a44">
+        <div class="face top"></div><div class="face right"></div>
+        <div class="face front"><span class="ico">🍺</span><span class="nm">Brewery</span></div>
+      </div>
+    </div>`;
+  wrap.innerHTML = html;
+}
+
+/* spawn helpers — each appends a transient element and animates it with WAAPI */
+function spawnTruck(fromX, toX, load, dur) {
+  const street = $("scene-street"); if (!street) return;
+  const t = document.createElement("div");
+  t.className = "truck moving";
+  t.innerHTML = `<div class="load">${load}</div><div class="rig"><div class="cab"></div><div class="trailer"><span class="wheel w1"></span><span class="wheel w2"></span><span class="wheel w3"></span></div></div>`;
+  street.appendChild(t); sceneEls.push(t);
+  const a = t.animate([
+    { left: fromX + "%", opacity: 0 },
+    { left: (fromX + (toX - fromX) * 0.12) + "%", opacity: 1, offset: 0.14 },
+    { left: (fromX + (toX - fromX) * 0.88) + "%", opacity: 1, offset: 0.86 },
+    { left: toX + "%", opacity: 0 },
+  ], { duration: dur, easing: "ease-in-out", fill: "forwards" });
+  sceneAnims.push(a); a.onfinish = () => t.remove();
+}
+
+function spawnTicket(fromX, toX, qty, dur) {
+  const street = $("scene-street"); if (!street) return;
+  const t = document.createElement("div");
+  t.className = "ticket"; t.textContent = "order " + qty;
+  street.appendChild(t); sceneEls.push(t);
+  const a = t.animate([
+    { left: fromX + "%", opacity: 0, transform: "translateX(-50%) translateY(0)" },
+    { left: (fromX + (toX - fromX) * 0.16) + "%", opacity: 1, offset: 0.2, transform: "translateX(-50%) translateY(-5px)" },
+    { left: (fromX + (toX - fromX) * 0.84) + "%", opacity: 1, offset: 0.8, transform: "translateX(-50%) translateY(-5px)" },
+    { left: toX + "%", opacity: 0, transform: "translateX(-50%) translateY(0)" },
+  ], { duration: dur, easing: "ease-in-out", fill: "forwards" });
+  sceneAnims.push(a); a.onfinish = () => t.remove();
+}
+
+function spawnCustomers(demand, dur) {
+  const street = $("scene-street"); if (!street) return;
+  const hide = demandHidden();
+  const colors = ["#f0a830", "#5aa9f0", "#3ec97a", "#b07bf0", "#ff8db0"];
+  // when demand is hidden, don't even leak it via the crowd size — show a fixed few
+  const n = hide ? 3 : Math.min(5, Math.max(1, Math.round(demand / 2)));
+  for (let k = 0; k < n; k++) {
+    const p = document.createElement("div");
+    p.className = "person walking";
+    p.style.cssText = "position:absolute;bottom:7%;z-index:7;transform:translateX(-50%)";
+    p.innerHTML = `<div class="head"></div><div class="body" style="background:${colors[k % 5]}"></div>`;
+    street.appendChild(p); sceneEls.push(p);
+    const startX = 1 + Math.random() * 2, endX = CUST_X + 2 + k * 1.4;
+    const a = p.animate([
+      { left: startX + "%", opacity: 0 },
+      { left: (startX + 1.5) + "%", opacity: 1, offset: 0.2 },
+      { left: endX + "%", opacity: 1, offset: 0.85 },
+      { left: endX + "%", opacity: 0 },
+    ], { duration: dur, easing: "ease-out", fill: "forwards", delay: k * 70 });
+    sceneAnims.push(a); a.onfinish = () => p.remove();
+  }
+  const b = document.createElement("div");
+  b.style.cssText = "position:absolute;left:" + CUST_X + "%;bottom:31%;transform:translateX(-50%);z-index:8;background:linear-gradient(180deg,#ffc861,#f0a830);color:#2a1c00;font-weight:800;font-size:11px;padding:2px 9px;border-radius:8px;white-space:nowrap;box-shadow:0 3px 6px rgba(0,0,0,.4)";
+  b.textContent = hide ? "🛒 want ?" : "🛒 want " + demand;
+  street.appendChild(b); sceneEls.push(b);
+  const ba = b.animate([
+    { opacity: 0, transform: "translateX(-50%) translateY(7px)" },
+    { opacity: 1, transform: "translateX(-50%) translateY(0)", offset: 0.2 },
+    { opacity: 1, offset: 0.85 }, { opacity: 0 },
+  ], { duration: dur, fill: "forwards" });
+  sceneAnims.push(ba); ba.onfinish = () => b.remove();
+}
+
+/* phase orchestration, called from animateWeek at the right beats.
+   Loads are masked to "?" unless the link touches the player (fog of war). */
+const mask = (val, known) => (known ? val : "?");
+function sceneReceive() {
+  const dur = ANIM_MS * 0.52;
+  spawnTruck(BLD_CENTER[1], BLD_CENTER[0], mask(S.received[0], linkKnown(0, 1)), dur);   // → Retailer
+  spawnTruck(BLD_CENTER[2], BLD_CENTER[1], mask(S.received[1], linkKnown(1, 2)), dur);   // → Wholesaler
+  spawnTruck(BLD_CENTER[3], BLD_CENTER[2], mask(S.received[2], linkKnown(2, 3)), dur);   // → Distributor
+  spawnTruck(BREWERY_X,     BLD_CENTER[3], mask(S.received[3], knowsStage(3)), dur);     // → Factory (brewed)
+  spawnTruck(BLD_CENTER[0], CUST_X,        mask(S.lastShipped[0], knowsStage(0)), dur);  // → Customers (beer)
+}
+function sceneFill()  { spawnCustomers(S.incomingOrder[0], ANIM_MS * 0.42); }
+function sceneOrder() {
+  const dur = ANIM_MS * 0.27;   // short hop to the adjacent building; finishes before the week ends
+  spawnTicket(BLD_CENTER[0], BLD_CENTER[1], mask(S.lastOrder[0], linkKnown(0, 1)), dur);
+  spawnTicket(BLD_CENTER[1], BLD_CENTER[2], mask(S.lastOrder[1], linkKnown(1, 2)), dur);
+  spawnTicket(BLD_CENTER[2], BLD_CENTER[3], mask(S.lastOrder[2], linkKnown(2, 3)), dur);
+  spawnTicket(BLD_CENTER[3], BREWERY_X,     mask(S.lastOrder[3], knowsStage(3)), dur);
+}
+function clearScene() {
+  sceneAnims.forEach(a => { try { a.cancel(); } catch (e) {} });
+  sceneAnims = [];
+  sceneEls.forEach(e => e.remove());
+  sceneEls = [];
+}
+function sceneCaption(text) {
+  const c = $("scene-caption"); if (!c) return;
+  if (text) { c.textContent = text; c.classList.add("show"); }
+  else c.classList.remove("show");
+}
+
+/* ======================================================================= */
+/* Flow control                                                             */
+/* ======================================================================= */
+const ANIM_MS = 1800;          // length of the weekly transition (~2s); click again to skip
+let animating = false;
+let animGen = 0;               // bumped to cancel in-flight tweens/timers
+let animTimers = [];
+
+function advance() {
+  if (S.over || animating) return;
+  const orders = Array(4).fill(0);
+  for (let i = 0; i < 4; i++) {
+    if (isPlayer(i)) {
+      const inp = $("order-" + i);
+      orders[i] = inp ? Math.max(0, parseInt(inp.value, 10) || 0) : 0;
+    }
+  }
+  // snapshot what's currently on screen, then compute the new week
+  const old = {
+    inv: [...S.inventory], back: [...S.backlog], demand: [...S.incomingOrder],
+    pipe: [...S.onOrder], arr: [...S.arriving], cost: [...S.cost],
+  };
+  stepWeek(orders);
+  render();                    // build the board at the NEW (final) state
+  animating = true;
+  const b = $("btn-advance");  // turn the button into a busy loader for the transition
+  b.classList.add("loading");
+  b.style.setProperty("--anim", ANIM_MS + "ms");
+  b.innerHTML = '<span class="spinner"></span>Advancing week…';
+  animateWeek(old);
+}
+
+/* roll a number from `from` to `to` over `dur` ms, cancellable via generation token */
+function tweenNum(el, from, to, dur, fmt, gen) {
+  if (!el) return;
+  from = Number(from); to = Number(to);
+  const start = performance.now();
+  (function frame(now) {
+    if (gen !== animGen) return;                     // a newer animation took over
+    const k = dur <= 0 ? 1 : Math.min(1, (now - start) / dur);
+    const e = 1 - Math.pow(1 - k, 3);                // ease-out cubic
+    el.textContent = fmt ? fmt(from + (to - from) * e) : Math.round(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(frame);
+  })(start);
+}
+
+function bump(el, changed) {
+  if (!el || !changed) return;
+  el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+}
+function barFill(card, net) { card.querySelector(".fill").style.height = Math.min(100, Math.abs(net) / 30 * 100) + "%"; }
+function setPhase(html) { const t = $("tip"); t.classList.add("phase"); t.innerHTML = html; }
+
+/* Stage the weekly flow over ANIM_MS: receive → fill → order. */
+function animateWeek(old) {
+  const gen = ++animGen;
+  animTimers.forEach(clearTimeout); animTimers = [];
+  clearScene();
+  const cards = [...document.querySelectorAll(".station")];
+  const mv = (c, cls) => c.querySelector(".metric." + cls + " .m-v");
+
+  const oldPlayer = opts.role === "all" ? old.cost.reduce((a,b)=>a+b,0) : old.cost[opts.role];
+  const newPlayer = opts.role === "all" ? S.cost.reduce((a,b)=>a+b,0)   : S.cost[opts.role];
+  const oldTotal = old.cost.reduce((a,b)=>a+b,0), newTotal = S.cost.reduce((a,b)=>a+b,0);
+  const hideDem = demandHidden();   // mask the Retailer's demand for upstream players
+
+  // freeze every animated readout at its OLD value so the tweens have somewhere to start
+  cards.forEach((c, i) => {
+    if (!knowsStage(i)) return;   // locked stations have no metrics to animate
+    mv(c,"inv").textContent  = old.inv[i];
+    mv(c,"back").textContent = old.back[i];
+    mv(c,"dem").textContent  = (i === 0 && hideDem) ? "?" : old.demand[i];
+    mv(c,"sl").textContent   = old.pipe[i];
+    mv(c,"arr").textContent  = old.arr[i];
+    mv(c,"cost").textContent = fmt$(old.cost[i]);
+    barFill(c, old.inv[i] - old.back[i]);
+  });
+  $("sb-cost").textContent = fmt$(oldPlayer);
+  $("sb-total").textContent = fmt$(oldTotal);
+
+  // PHASE 1 — receive: trucks deliver, beer slides in, stock climbs, bars grow
+  setPhase("📥 <b>Shipments arriving</b> into stock…");
+  sceneCaption("📥 Trucks delivering beer downstream");
+  sceneReceive();
+  document.querySelectorAll(".chip.beer").forEach(ch => { ch.classList.add("anim-r"); });
+  cards.forEach((c, i) => {
+    if (!knowsStage(i)) return;
+    tweenNum(mv(c,"arr"), old.arr[i], S.arriving[i], 600, null, gen);
+    tweenNum(mv(c,"inv"), old.inv[i], S.inventory[i], 1100, null, gen);
+    requestAnimationFrame(() => barFill(c, S.inventory[i] - S.backlog[i]));
+    bump(mv(c,"inv"), S.inventory[i] !== old.inv[i]);
+  });
+
+  // PHASE 2 — fill: demand met, shortfalls become backlog, costs accrue
+  animTimers.push(setTimeout(() => {
+    if (gen !== animGen) return;
+    setPhase("🧾 <b>Filling orders</b> — any shortfall becomes backlog…");
+    sceneCaption("🧾 Customers arrive — orders are filled");
+    sceneFill();
+    cards.forEach((c, i) => {
+      if (!knowsStage(i)) return;
+      if (!(i === 0 && hideDem)) tweenNum(mv(c,"dem"), old.demand[i], S.incomingOrder[i], 450, null, gen);
+      tweenNum(mv(c,"back"), old.back[i],   S.backlog[i],       650, null, gen);
+      tweenNum(mv(c,"cost"), old.cost[i],   S.cost[i],          800, fmt$, gen);
+      bump(mv(c,"back"), S.backlog[i] !== old.back[i]);
+    });
+    tweenNum($("sb-cost"),  oldPlayer, newPlayer, 800, fmt$, gen);
+    tweenNum($("sb-total"), oldTotal,  newTotal,  800, fmt$, gen);
+    bump($("sb-cost"), newPlayer !== oldPlayer);
+    bump($("sb-total"), newTotal !== oldTotal);
+  }, ANIM_MS * 0.38));
+
+  // PHASE 3 — order: new orders slide upstream into the pipeline
+  animTimers.push(setTimeout(() => {
+    if (gen !== animGen) return;
+    setPhase("📤 <b>Placing orders</b> upstream — into the pipeline…");
+    sceneCaption("📤 Orders travel back up the chain");
+    sceneOrder();
+    document.querySelectorAll(".chip.order").forEach(ch => {
+      ch.classList.remove("anim-l"); void ch.offsetWidth; ch.classList.add("anim-l");
+    });
+    cards.forEach((c, i) => {
+      if (!knowsStage(i)) return;
+      tweenNum(mv(c,"sl"), old.pipe[i], S.onOrder[i], 600, null, gen);
+      bump(mv(c,"sl"), S.onOrder[i] !== old.pipe[i]);
+    });
+  }, ANIM_MS * 0.72));
+
+  animTimers.push(setTimeout(finishAnim, ANIM_MS));
+}
+
+function finishAnim() {
+  animGen++;                                   // cancel any in-flight tweens
+  animTimers.forEach(clearTimeout); animTimers = [];
+  animating = false;
+  $("tip").classList.remove("phase");
+  sceneCaption(null);
+  clearScene();
+  render();                                    // snap to exact final values & restore coaching tip
+  if (S.over) setTimeout(showEnd, 350);
+}
+
+/* shared bullwhip metric: largest stage-order stdev relative to demand stdev */
+function variance(arr) {
+  if (!arr.length) return 0;
+  const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+  return arr.reduce((a, b) => a + (b - m) * (b - m), 0) / arr.length;
+}
+function amplification(history) {
+  const dv = variance(history.demand) || 1e-9;
+  let amp = 1;
+  for (let i = 0; i < 4; i++) amp = Math.max(amp, Math.sqrt(variance(history.orders[i]) / dv));
+  return amp;
+}
+/* Run a hands-off (all-AI) season on a fixed demand with the given remedies.
+   Reuses the live engine via a global swap, so it can never drift from real play. */
+function headlessAmp(adv, demandArr) {
+  const savedS = S, savedOpts = opts;
+  opts = Object.assign({}, savedOpts, { role: "none", adv: Object.assign({ enabled: true }, adv) });
+  newGame();
+  S.demand = demandArr.slice();
+  S.weeks = demandArr.length;
+  while (!S.over) stepWeek([0, 0, 0, 0]);   // every stage is AI
+  const amp = amplification(S.history);
+  S = savedS; opts = savedOpts;
+  return amp;
+}
+
+/* ---- endgame ---- */
+function showEnd() {
+  const total = S.cost.reduce((a,b)=>a+b,0);
+  const playerCost = opts.role === "all" ? total : S.cost[opts.role];
+  const peakAmp = amplification(S.history);
+
+  $("end-grid").innerHTML = `
+    <div class="sum-card"><div class="k">${opts.role==="all"?"Total cost":"Your cost"}</div><div class="v" style="color:var(--amber-2)">${fmt$(playerCost)}</div></div>
+    <div class="sum-card"><div class="k">Supply-chain cost</div><div class="v" style="color:var(--blue)">${fmt$(total)}</div></div>
+    <div class="sum-card"><div class="k">Bullwhip ×</div><div class="v" style="color:var(--purple)">${peakAmp.toFixed(1)}×</div></div>
+    <div class="sum-card"><div class="k">Weeks played</div><div class="v">${S.weeks}</div></div>`;
+
+  // grade based on player cost per week
+  const perWeek = playerCost / S.weeks / (opts.role==="all"?4:1);
+  let grade, msg;
+  if (perWeek <= 6)      { grade = "🏆 Supply-chain master"; msg = "You barely felt the whip. Textbook discipline."; }
+  else if (perWeek <= 12){ grade = "🥇 Sharp operator";      msg = "Solid. A little smoothing and you'd be untouchable."; }
+  else if (perWeek <= 22){ grade = "🥈 Getting the hang of it"; msg = "The bullwhip caught you a few times — watch that pipeline."; }
+  else                   { grade = "🥉 Whip-cracked";        msg = "Classic bullwhip pain. Order to demand and trust your supply line."; }
+
+  $("end-title").textContent = "🏁 " + grade;
+  $("end-lead").textContent = msg;
+
+  const ampNote = peakAmp >= 2
+    ? `Upstream orders swung <b>${peakAmp.toFixed(1)}×</b> wider than customer demand — the bullwhip effect, amplifying as it climbed the chain.`
+    : `Order swings stayed within <b>${peakAmp.toFixed(1)}×</b> of real demand, so the bullwhip never built up.`;
+
+  // Advanced mode: show which remedies were active and their isolated effect,
+  // measured on a hands-off chain running this exact demand.
+  let advHTML = "";
+  if (S.adv && S.adv.enabled) {
+    const active = Object.keys(REMEDIES).filter(k => S.adv[k]);
+    const demandArr = S.demand.slice(), advNow = Object.assign({}, S.adv);
+    const ampNo   = headlessAmp({ infoShare:false, fastLogistics:false, smoothing:false }, demandArr);
+    const ampWith = headlessAmp(advNow, demandArr);
+    const cut = ampNo > 0 ? Math.max(0, Math.round((1 - ampWith / ampNo) * 100)) : 0;
+    const chips = active.length
+      ? active.map(k => `<span class="rem-chip">${REMEDIES[k].ico} ${REMEDIES[k].name}</span>`).join("")
+      : `<span class="rem-chip off">none enabled</span>`;
+    advHTML = `
+      <div class="adv-result">
+        <div class="adv-row"><b>Remedies applied:</b> ${chips}</div>
+        <div class="adv-row">Hands-off chain on this demand — bullwhip
+          <b style="color:var(--red)">${ampNo.toFixed(1)}×</b> without remedies
+          → <b style="color:var(--green)">${ampWith.toFixed(1)}×</b> with these
+          ${active.length ? `<span class="cut">(−${cut}%)</span>` : ""}.</div>
+        <div class="adv-foot">The classic cures for the bullwhip effect.</div>
+      </div>`;
+  }
+
+  $("end-grade").innerHTML = `Average cost: <b>${fmt$(perWeek)}</b>/station/week. ${ampNote}${advHTML}`;
+
+  recordScore({ playerCost, total, peakAmp, perWeek, grade });
+  $("end-overlay").classList.remove("hidden");
+}
+
+/* ======================================================================= */
+/* Score history (saved in the browser via localStorage)                   */
+/* ======================================================================= */
+const SCORES_KEY = "beergame.scores.v1";
+const DEMAND_NAMES = { classic: "Classic step", stable: "Stable", random: "Random" };
+
+function loadScores() {
+  try { return JSON.parse(localStorage.getItem(SCORES_KEY)) || []; } catch (e) { return []; }
+}
+function persistScores(arr) {
+  try { localStorage.setItem(SCORES_KEY, JSON.stringify(arr)); return true; } catch (e) { return false; }
+}
+function recordScore(r) {
+  if (S.recorded) return;     // one record per season, even if showEnd runs twice
+  S.recorded = true;
+  const remedies = (S.adv && S.adv.enabled) ? Object.keys(REMEDIES).filter(k => S.adv[k]) : [];
+  const entry = {
+    ts: Date.now(),
+    role: opts.role === "all" ? "All four" : CFG.STAGES[opts.role].name,
+    roleIco: opts.role === "all" ? "🎮" : CFG.STAGES[opts.role].ico,
+    demand: DEMAND_NAMES[opts.demand] || opts.demand,
+    weeks: S.weeks,
+    advanced: !!(S.adv && S.adv.enabled),
+    remedies,
+    yourCost: Math.round(r.playerCost),
+    chainCost: Math.round(r.total),
+    bullwhip: +r.peakAmp.toFixed(1),
+    perWeek: Math.round(r.perWeek),
+    grade: r.grade,
+  };
+  const scores = loadScores();
+  scores.unshift(entry);
+  if (scores.length > 50) scores.length = 50;
+  $("end-saved").style.display = persistScores(scores) ? "" : "none";
+}
+
+function fmtDate(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " +
+         d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function renderScores() {
+  const scores = loadScores();
+  const list = $("scores-list");
+  if (!scores.length) {
+    list.innerHTML = `<div class="scores-empty">No saved seasons yet.<br>Finish a game and it'll show up here — then compare how different settings do.</div>`;
+    $("btn-scores-clear").style.display = "none";
+    $("scores-lead").textContent = "Completed seasons are saved here so you can compare settings.";
+    return;
+  }
+  $("btn-scores-clear").style.display = "";
+  let bestIdx = 0;
+  scores.forEach((s, i) => { if (s.perWeek < scores[bestIdx].perWeek) bestIdx = i; });
+  $("scores-lead").textContent = `${scores.length} season${scores.length > 1 ? "s" : ""} saved · ⭐ = your best (lowest cost per week). Lower is better.`;
+  list.innerHTML = scores.map((s, i) => {
+    const rem = s.advanced
+      ? (s.remedies.length ? s.remedies.map(k => REMEDIES[k] ? REMEDIES[k].ico : "").join(" ") : "⚙ none")
+      : "";
+    return `
+      <div class="score-row ${i === bestIdx ? "best" : ""}">
+        <div class="sr-top">
+          <span class="sr-setup">${s.roleIco} <b>${s.role}</b> · ${s.demand} · ${s.weeks}w${rem ? ` · <span class="sr-rem" title="remedies">${rem}</span>` : ""}</span>
+          ${i === bestIdx ? `<span class="sr-best">⭐ best</span>` : `<span class="sr-date">${fmtDate(s.ts)}</span>`}
+        </div>
+        <div class="sr-metrics">
+          <span>Your cost <b style="color:var(--amber-2)">${fmt$(s.yourCost)}</b></span>
+          <span>Chain <b style="color:var(--blue)">${fmt$(s.chainCost)}</b></span>
+          <span>Bullwhip <b style="color:var(--purple)">${s.bullwhip}×</b></span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+let clearArmed = false;
+function openScores()  { renderScores(); $("scores-overlay").classList.remove("hidden"); }
+function closeScores() { $("scores-overlay").classList.add("hidden"); clearArmed = false; $("btn-scores-clear").textContent = "Clear history"; }
+
+/* ======================================================================= */
+/* Setup wiring                                                             */
+/* ======================================================================= */
+/* ---- setup wizard ---- */
+const WIZ_LAST = 3;                    // last step index (Length)
+let wizStep = 0;
+const WIZ_STEP_OPT = { 1: "role", 2: "demand", 3: "weeks" };  // step → opt key
+
+function showStep(n) {
+  wizStep = n;
+  document.querySelector(".modal.wizard").classList.toggle("adv-on", !!opts.adv.enabled);
+  document.querySelectorAll("#setup-overlay .wstep").forEach(s => {
+    s.classList.toggle("active", +s.dataset.step === n);
+  });
+  // progress dots on the current step
+  const dots = document.querySelector(`#setup-overlay .wstep[data-step="${n}"] .dots`);
+  if (dots) [...dots.children].forEach((d, i) => d.classList.toggle("on", i === n - 1));
+  // re-highlight any earlier choice for this step
+  const key = WIZ_STEP_OPT[n];
+  if (key) {
+    const seg = document.querySelector(`#setup-overlay .wstep[data-step="${n}"] .choices`);
+    seg.querySelectorAll(".choice").forEach(c => c.classList.toggle("sel", c.dataset[key] === String(opts[key])));
+  }
+  if (n === 0) $("adv-check").checked = !!opts.adv.enabled;
+  if (n === 4) document.querySelectorAll("#seg-remedies .toggle").forEach(t => t.classList.toggle("on", !!opts.adv[t.dataset.rem]));
+}
+
+// advance to the next wizard screen (Length → Remedies if advanced, else start)
+function wizAdvance() {
+  if (wizStep < 3) showStep(wizStep + 1);
+  else if (wizStep === 3 && opts.adv.enabled) showStep(4);
+  else startGame();
+}
+
+function wireChoices(segId, key, parse) {
+  const seg = $(segId);
+  seg.querySelectorAll(".choice").forEach(b => {
+    b.addEventListener("click", () => {
+      seg.querySelectorAll(".choice").forEach(x => x.classList.remove("sel"));
+      b.classList.add("sel");
+      opts[key] = parse(b.dataset[key]);
+      setTimeout(wizAdvance, 240);
+    });
+  });
+}
+
+function openSetup() {
+  $("end-overlay").classList.add("hidden");
+  $("help-overlay").classList.add("hidden");
+  $("setup-overlay").classList.remove("hidden");
+  showStep(0);
+}
+function openHelp()  { $("help-overlay").classList.remove("hidden"); }
+function closeHelp() { $("help-overlay").classList.add("hidden"); }
+
+function startGame() {
+  $("setup-overlay").classList.add("hidden");
+  $("end-overlay").classList.add("hidden");
+  $("help-overlay").classList.add("hidden");
+  $("subtitle").textContent = opts.role === "all"
+    ? "You're running the whole chain — keep every link balanced."
+    : `You're the ${CFG.STAGES[opts.role].name}. Keep stock flowing, keep costs low.`;
+  newGame();
+  render();
+}
+
+function init() {
+  wireChoices("seg-role",   "role",   (v) => v === "all" ? "all" : parseInt(v,10));
+  wireChoices("seg-demand", "demand", (v) => v);
+  wireChoices("seg-weeks",  "weeks",  (v) => parseInt(v,10));
+
+  $("btn-begin").addEventListener("click", () => showStep(1));
+  document.querySelectorAll("#setup-overlay [data-back]").forEach(b => {
+    b.addEventListener("click", () => showStep(Math.max(0, wizStep - 1)));
+  });
+
+  // advanced mode toggle + remedy switches
+  $("adv-check").addEventListener("change", e => {
+    opts.adv.enabled = e.target.checked;
+    document.querySelector(".modal.wizard").classList.toggle("adv-on", opts.adv.enabled);
+  });
+  document.querySelectorAll("#seg-remedies .toggle").forEach(t => {
+    t.addEventListener("click", () => {
+      const k = t.dataset.rem;
+      opts.adv[k] = !opts.adv[k];
+      t.classList.toggle("on", opts.adv[k]);
+    });
+  });
+  $("btn-adv-start").addEventListener("click", startGame);
+
+  // help, available from the welcome screen, the wizard, and during play
+  $("btn-help").addEventListener("click", openHelp);
+  $("btn-help-link").addEventListener("click", openHelp);
+  $("btn-help-hdr").addEventListener("click", openHelp);
+  $("btn-help-close").addEventListener("click", closeHelp);
+  $("btn-help-got").addEventListener("click", closeHelp);
+
+  $("btn-advance").addEventListener("click", advance);
+  $("btn-restart").addEventListener("click", openSetup);
+  $("btn-end-again").addEventListener("click", openSetup);
+  $("btn-end-review").addEventListener("click", () => $("end-overlay").classList.add("hidden"));
+
+  // score history
+  $("btn-scores").addEventListener("click", openScores);
+  $("btn-end-scores").addEventListener("click", openScores);
+  $("btn-welcome-scores").addEventListener("click", openScores);
+  $("btn-scores-close").addEventListener("click", closeScores);
+  $("btn-scores-done").addEventListener("click", closeScores);
+  $("btn-scores-clear").addEventListener("click", () => {
+    const b = $("btn-scores-clear");
+    if (!clearArmed) {
+      clearArmed = true; b.textContent = "Click again to clear all";
+      setTimeout(() => { clearArmed = false; b.textContent = "Clear history"; }, 2500);
+      return;
+    }
+    clearArmed = false; b.textContent = "Clear history";
+    persistScores([]); renderScores();
+  });
+
+  showStep(0);
+}
+
+// Run init now if the DOM is already parsed, otherwise wait for it.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
